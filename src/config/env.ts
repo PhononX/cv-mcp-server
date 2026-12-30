@@ -282,11 +282,13 @@ const Environment = z.object({
   /**
    * Safety timeout for transport execution after a queue slot is acquired.
    * Prevents indefinite hangs inside transport.handleRequest for a reused session.
+   * handleRequest resolves once the response is ready, so this bounds the whole
+   * tool call: keep it at or above the ~120 s HTTP timeout MCP clients use.
    */
   MCP_TRANSPORT_EXECUTION_TIMEOUT_MS: z
     .string()
     .optional()
-    .default('30000')
+    .default('120000')
     .transform((s) => {
       const n = Number(s);
       if (!Number.isFinite(n) || n <= 0 || !Number.isInteger(n)) {

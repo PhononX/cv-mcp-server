@@ -234,11 +234,11 @@ const jsonOf = (result: Parameters<typeof textOf>[0]) =>
 const expectInvalidArguments = (
   result: Parameters<typeof textOf>[0] & { isError?: boolean },
   tool: string,
-  param: string,
+  detail: string,
 ) => {
   expect(result.isError).toBe(true);
   expect(textOf(result)).toContain(`Invalid arguments for tool ${tool}: `);
-  expect(textOf(result)).toMatch(new RegExp(`\\b${param}\\b`));
+  expect(textOf(result)).toMatch(new RegExp(`\\b${detail}\\b`));
 };
 
 beforeAll(async () => {
@@ -1010,6 +1010,18 @@ describe('get_messages over the protocol', () => {
     });
 
     expectInvalidArguments(result as never, 'get_messages', 'message_ids');
+    expect(getMessagesByIds).not.toHaveBeenCalled();
+  });
+
+  it('rejects arguments with too many elements before validating them', async () => {
+    const result = await client.callTool({
+      name: 'get_messages',
+      arguments: { message_ids: Array.from({ length: 1_001 }, () => 1) },
+    });
+
+    expectInvalidArguments(result as never, 'get_messages', 'maximum of 1000');
+    // One short message, not one validation issue per element.
+    expect(textOf(result as never).length).toBeLessThan(300);
     expect(getMessagesByIds).not.toHaveBeenCalled();
   });
 });
