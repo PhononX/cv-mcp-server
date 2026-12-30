@@ -132,3 +132,51 @@ describe.each([
     });
   });
 });
+
+describe('session HTTP transport binds a session to its user', () => {
+  let app: Express;
+
+  beforeAll(() => {
+     
+    app = require('../../src/transports/http/streamable').default;
+  });
+
+  afterAll(() => {
+     
+    require('../../src/transports/http/session').sessionService.clearAllSessions();
+  });
+
+  it('rejects another user and leaves the session usable by its owner', async () => {
+    mockGetWhoAmI.mockResolvedValue({ id: 'alice' });
+    const sessionId = (await initialize(app, 'alice'))!;
+
+    const toolCall = await post(
+      app,
+      'bob',
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'get_current_user', arguments: {} },
+      },
+      sessionId,
+    );
+    const asBob = (method: 'get' | 'delete') =>
+      request(app)
+        [method]('/')
+        .set('Accept', 'application/json, text/event-stream')
+        .set('Authorization', `Bearer ${tokenFor('bob')}`)
+        .set('mcp-session-id', sessionId)
+        .timeout(RESPONSE_TIMEOUT_MS);
+
+    expect(toolCall.status).toBe(404);
+    expect((await asBob('get')).status).toBe(404);
+    expect((await asBob('delete')).status).toBe(404);
+    expect(mockGetWhoAmI).not.toHaveBeenCalled();
+
+    expect(await whoAmI(app, 'alice', 1, sessionId)).toEqual({
+      id: 1,
+      user: 'alice',
+    });
+  });
+});
