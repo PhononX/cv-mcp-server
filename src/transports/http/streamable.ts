@@ -46,7 +46,7 @@ import { createOAuthTokenVerifier } from '../../auth';
 import { AuthenticatedRequest } from '../../auth/interfaces';
 import { env, isTestEnvironment } from '../../config';
 import { getCarbonVoiceApiStatus } from '../../cv-api';
-import server from '../../server';
+import { createMcpServer } from '../../server';
 import { getProcessUptime, logger } from '../../utils';
 
 const app = express();
@@ -630,7 +630,9 @@ app.post(
         };
 
         transportDiagnostics.attach(transport);
-        await server.connect(transport);
+        // One server per session. Sharing one across sessions delivers results
+        // to the wrong user; see registerCarbonVoiceTools in src/server.ts.
+        await createMcpServer().connect(transport);
         await transport.handleRequest(req, res, req.body);
         return;
       }
