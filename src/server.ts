@@ -2221,10 +2221,6 @@ export function createMcpServer(): McpServer {
   const server = new McpServer({
     name: SERVICE_NAME,
     version: SERVICE_VERSION,
-    capabilities: {
-      resources: {},
-      tools: {},
-    },
   });
   registerCarbonVoiceTools(server);
   return server;

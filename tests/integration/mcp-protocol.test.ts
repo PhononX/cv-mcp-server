@@ -226,6 +226,21 @@ const textOf = (result: { content?: Array<{ type: string; text?: string }> }) =>
 const jsonOf = (result: Parameters<typeof textOf>[0]) =>
   JSON.parse(textOf(result));
 
+/**
+ * Arguments the tool's schema rejects come back as a tool result with
+ * `isError`, not as a JSON-RPC error, so the model can read the message and
+ * retry. The text is the SDK's own, not our JSON error body.
+ */
+const expectInvalidArguments = (
+  result: Parameters<typeof textOf>[0] & { isError?: boolean },
+  tool: string,
+  param: string,
+) => {
+  expect(result.isError).toBe(true);
+  expect(textOf(result)).toContain(`Invalid arguments for tool ${tool}: `);
+  expect(textOf(result)).toMatch(new RegExp(`\\b${param}\\b`));
+};
+
 beforeAll(async () => {
   listMessages.mockResolvedValue(LIST_MESSAGES_FIXTURE);
   getWhoAmI.mockResolvedValue(WHOAMI_FIXTURE);
@@ -496,8 +511,12 @@ describe('tools/list payload budget', () => {
    *
    * `get_message_interactions` (2026-11-10) fits without a raise: 77,324
    * bytes for 45. The next tool will need one.
+   *
+   * Raised 78,000 -> 80,000 for the MCP SDK 1.32 upgrade (2026-12-30): the SDK
+   * now adds `"execution":{"taskSupport":"forbidden"}` to every tool, with no
+   * option to omit it. 77,437 -> 79,208 bytes for the same 45 tools.
    */
-  const MAX_WIRE_BYTES = 78_000;
+  const MAX_WIRE_BYTES = 80_000;
   const MAX_PER_TOOL_BYTES = 4_000;
 
   const wire = (v: unknown) => Buffer.byteLength(JSON.stringify(v), 'utf8');
@@ -983,14 +1002,14 @@ describe('get_messages over the protocol', () => {
   });
 
   it('rejects 101 ids at the protocol and calls nothing', async () => {
-    await expect(
-      client.callTool({
-        name: 'get_messages',
-        arguments: {
-          message_ids: Array.from({ length: 101 }, (_, i) => `m-${i}`),
-        },
-      }),
-    ).rejects.toThrow();
+    const result = await client.callTool({
+      name: 'get_messages',
+      arguments: {
+        message_ids: Array.from({ length: 101 }, (_, i) => `m-${i}`),
+      },
+    });
+
+    expectInvalidArguments(result as never, 'get_messages', 'message_ids');
     expect(getMessagesByIds).not.toHaveBeenCalled();
   });
 });
@@ -1067,9 +1086,16 @@ describe('get_message_interactions over the protocol', () => {
   });
 
   it('rejects a call without message_id at the protocol and calls nothing', async () => {
-    await expect(
-      client.callTool({ name: 'get_message_interactions', arguments: {} }),
-    ).rejects.toThrow();
+    const result = await client.callTool({
+      name: 'get_message_interactions',
+      arguments: {},
+    });
+
+    expectInvalidArguments(
+      result as never,
+      'get_message_interactions',
+      'message_id',
+    );
     expect(getMessageInteractions).not.toHaveBeenCalled();
   });
 });
@@ -1118,16 +1144,20 @@ describe('search_transcripts over the protocol', () => {
   });
 
   it('rejects a date without an offset at the protocol and calls nothing (STT-01)', async () => {
-    await expect(
-      client.callTool({
-        name: 'search_transcripts',
-        arguments: {
-          query: 'launch',
-          workspace_id: 'ws-1',
-          start_date: '2026-10-01T10:00:00',
-        },
-      }),
-    ).rejects.toThrow(/Invalid arguments for tool search_transcripts/);
+    const result = await client.callTool({
+      name: 'search_transcripts',
+      arguments: {
+        query: 'launch',
+        workspace_id: 'ws-1',
+        start_date: '2026-10-01T10:00:00',
+      },
+    });
+
+    expectInvalidArguments(
+      result as never,
+      'search_transcripts',
+      'start_date',
+    );
     expect(searchTranscripts).not.toHaveBeenCalled();
   });
 

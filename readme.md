@@ -538,7 +538,7 @@ never reaches a handler:
 
 ```bash
 npm run mcp:call -- create_voicememo_message '{"audio_url":"not-a-url"}'
-# -> JSON-RPC -32602, "Invalid url" on path audio_url
+# -> tool result with isError: true, "Invalid url at audio_url"
 ```
 
 The SSRF guard is a different matter. `audio_url` is only fetched after the
