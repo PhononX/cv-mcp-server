@@ -152,12 +152,12 @@ jobs:
           body: |
             🚀 **Carbon Voice v${{ needs.check-version.outputs.new-version }}**
 
-            ✅ Deployed to production: https://${{ vars.APPRUNNER_SERVICE_NAME_PROD }}.us-east-2.awsapprunner.com
-            ✅ Published to NPM: `npm install cv-mcp-server@${{ needs.check-version.outputs.new-version }}`
+            ✅ Deployed to production: https://mcp.carbonvoice.app
+            ✅ Published to NPM: `npm install @carbonvoice/cv-mcp-server@${{ needs.check-version.outputs.new-version }}`
 
             Install via NPM:
             ```bash
-            npm install cv-mcp-server@${{ needs.check-version.outputs.new-version }}
+            npm install @carbonvoice/cv-mcp-server@${{ needs.check-version.outputs.new-version }}
             ```
         env:
           GITHUB_TOKEN: ${{ github.token }}
