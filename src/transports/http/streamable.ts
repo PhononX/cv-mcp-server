@@ -46,7 +46,7 @@ import { createOAuthTokenVerifier } from '../../auth';
 import { AuthenticatedRequest } from '../../auth/interfaces';
 import { env, isTestEnvironment } from '../../config';
 import { getCarbonVoiceApiStatus } from '../../cv-api';
-import server from '../../server';
+import { createMcpServer } from '../../server';
 import { getProcessUptime, logger } from '../../utils';
 
 const app = express();
@@ -151,6 +151,40 @@ app.head('/', (req, res) => {
     .set('MCP-Protocol-Version', mcpProtocolVersion)
     .end();
 });
+
+/**
+ * A session belongs to the user who initialized it. Without this check, anyone
+ * holding another user's session id could receive that user's results by
+ * reusing a pending JSON-RPC id, or terminate the session.
+ *
+ * The user id comes from a token this server decodes but does not verify, so
+ * this does not stop a caller who forges the owner's id as well.
+ */
+const isSessionOwner = (req: AuthenticatedRequest, session: Session): boolean =>
+  session.userId === req.auth?.extra?.user?.id;
+
+/** Answers exactly as for an unknown session, so ids cannot be probed. */
+const rejectForeignSession = (
+  req: AuthenticatedRequest,
+  res: Response,
+  sessionId: string,
+): void => {
+  logger.warn('MCP session requested by a user who does not own it', {
+    event: 'MCP_SESSION_OWNER_MISMATCH',
+    httpMethod: req.method,
+    sessionId,
+    userId: req.auth?.extra?.user?.id,
+    traceId: getTraceId(),
+  });
+  res.status(404).json({
+    jsonrpc: '2.0',
+    error: {
+      code: 404,
+      message: 'Session not found. Please reinitialize.',
+    },
+    id: null,
+  });
+};
 
 async function handleSessionRequest(
   req: AuthenticatedRequest,
@@ -429,6 +463,11 @@ app.post(
       const sessionId = getOrCreateSessionId(req);
       const session = sessionService.getSession(sessionId);
 
+      if (session && !isSessionOwner(req, session)) {
+        rejectForeignSession(req, res, sessionId);
+        return;
+      }
+
       // Reuse existing session
       if (session) {
         // Check if session is expired
@@ -630,7 +669,9 @@ app.post(
         };
 
         transportDiagnostics.attach(transport);
-        await server.connect(transport);
+        // One server per session. Sharing one across sessions delivers results
+        // to the wrong user; see registerCarbonVoiceTools in src/server.ts.
+        await createMcpServer().connect(transport);
         await transport.handleRequest(req, res, req.body);
         return;
       }
@@ -718,6 +759,11 @@ async function handleSessionRequestGetDelete(
         },
         id: null,
       });
+      return;
+    }
+
+    if (!isSessionOwner(req, session)) {
+      rejectForeignSession(req, res, sessionId);
       return;
     }
 

@@ -3,13 +3,13 @@
 
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 
-import server from '../../server';
+import { createMcpServer } from '../../server';
 import { logger } from '../../utils';
 
 async function main() {
   logger.info('Starting server with stdio transport');
   const transport = new StdioServerTransport();
-  await server.connect(transport);
+  await createMcpServer().connect(transport);
 
   transport.onerror = (error) => {
     logger.error('❌ Error in stdio transport', { error });
