@@ -186,6 +186,8 @@ app.post(
     // 120 s timeout fires), close the transport immediately so the in-flight
     // tool call is aborted rather than continuing to completion and then
     // failing with MCP_TRANSPORT_SEND_ERROR.
+    // Listen on res: req emits 'close' as soon as its body has been read, and
+    // handleRequest stays pending until the response is ready.
     const onClientClose = () => {
       if (!res.headersSent) {
         logger.warn('MCP_CLIENT_DISCONNECTED', {
@@ -199,7 +201,7 @@ app.post(
         closeTransport();
       }
     };
-    req.on('close', onClientClose);
+    res.on('close', onClientClose);
 
     const requestServer = createMcpServer();
 
@@ -235,7 +237,7 @@ app.post(
         });
       }
     } finally {
-      req.off('close', onClientClose);
+      res.off('close', onClientClose);
       // StreamableHTTPServerTransport.handlePostRequest() returns before the MCP
       // server calls transport.send(). enableJsonResponse mode sets Content-Type
       // inside send(). Closing the transport here immediately would end res early

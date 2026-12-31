@@ -1,3 +1,7 @@
+import http from 'node:http';
+import { AddressInfo } from 'node:net';
+
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import type { Express } from 'express';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
@@ -174,5 +178,61 @@ describe('invalid tool arguments', () => {
     expect(res.body).toMatchObject({ id: 7, result: { isError: true } });
     expect(res.body.result.content[0].text).toContain('message_ids');
     expect(mockGetMessagesByIds).not.toHaveBeenCalled();
+  });
+});
+
+describe('client disconnect', () => {
+  it('closes the transport while the tool call is still running', async () => {
+    let finishUpstream!: () => void;
+    const upstreamCalled = new Promise<void>((called) => {
+      mockGetMessagesByIds.mockImplementation(() => {
+        called();
+        return new Promise((resolve) => {
+          finishUpstream = () => resolve([]);
+        });
+      });
+    });
+    const closed = new Promise<void>((resolve) => {
+      jest
+        .spyOn(StreamableHTTPServerTransport.prototype, 'close')
+        .mockImplementation(async () => resolve());
+    });
+
+    const server = http.createServer(app);
+    await new Promise<void>((resolve) =>
+      server.listen(0, '127.0.0.1', resolve),
+    );
+    const client = http.request({
+      port: (server.address() as AddressInfo).port,
+      host: '127.0.0.1',
+      method: 'POST',
+      headers: {
+        Accept: MCP_ACCEPT,
+        Authorization: `Bearer ${TOKEN}`,
+        'Content-Type': 'application/json',
+      },
+    });
+    client.on('error', () => undefined); // The abort below, as intended.
+    client.end(
+      JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'get_messages', arguments: { message_ids: ['m-1'] } },
+      }),
+    );
+
+    try {
+      await upstreamCalled;
+      client.destroy();
+      const outcome = await Promise.race([
+        closed.then(() => 'closed'),
+        new Promise((resolve) => setTimeout(resolve, 1_000, 'still open')),
+      ]);
+      expect(outcome).toBe('closed');
+    } finally {
+      finishUpstream();
+      await new Promise((resolve) => server.close(resolve));
+    }
   });
 });
