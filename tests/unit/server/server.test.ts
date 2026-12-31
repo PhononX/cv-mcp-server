@@ -276,7 +276,7 @@ describe('MCP Server', () => {
       formatToMCPToolResponse: mockFormatToMCPToolResponse,
       fetchAudioFile: mockFetchAudioFile,
       withAudioFetchPermit: mockWithAudioFetchPermit,
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
+       
       redactUrlForLog: require('../../../src/utils/redact-url.util')
         .redactUrlForLog,
       searchTranscriptsInAllWorkspaces:
@@ -302,7 +302,7 @@ describe('MCP Server', () => {
     }));
 
     // Import the server module after mocks are set up
-    require('../../../src/server');
+    require('../../../src/server').createMcpServer();
   });
 
   describe('Constraint descriptions', () => {
@@ -566,7 +566,7 @@ describe('MCP Server', () => {
       const first = registeredNames();
       mockRegisterTool.mockClear();
       jest.isolateModules(() => {
-        require('../../../src/server');
+        require('../../../src/server').createMcpServer();
       });
       expect(registeredNames()).toEqual(first);
     });

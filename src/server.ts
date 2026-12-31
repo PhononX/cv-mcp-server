@@ -212,10 +212,14 @@ const responseFieldsShape = {
  */
 /**
  * Registers all Carbon Voice tools on an MCP server instance.
- * Streamable HTTP stateless mode must use a fresh McpServer per request when
- * handling concurrent clients: the SDK binds a single transport on the protocol
- * object, so sharing one server across parallel `connect()` calls mis-routes
- * JSON-RPC responses and surfaces as client timeouts (-32001) under load.
+ *
+ * Every transport needs its own McpServer: one per request in stateless HTTP,
+ * one per session in stateful HTTP, one per process on stdio. The SDK binds a
+ * single transport on the protocol object, so a server shared across
+ * `connect()` calls sends results to whichever transport connected last. That
+ * loses the result, or delivers it to another user whose pending request has
+ * the same JSON-RPC id. For that reason this module exports only the
+ * `createMcpServer` factory, never a shared instance.
  */
 function registerCarbonVoiceTools(server: McpServer): void {
   /**********************
@@ -2234,6 +2238,3 @@ export function createMcpServer(): McpServer {
   registerCarbonVoiceTools(server);
   return server;
 }
-
-const server = createMcpServer();
-export default server;

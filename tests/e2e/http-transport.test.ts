@@ -36,10 +36,9 @@ jest.mock('../../src/auth', () => ({
 
 const mockServerConnect = jest.fn();
 jest.mock('../../src/server', () => ({
-  __esModule: true,
-  default: {
+  createMcpServer: () => ({
     connect: mockServerConnect,
-  },
+  }),
 }));
 
 const mockLogger = {

@@ -55,7 +55,7 @@ aws apprunner create-service \
         "CodeConfigurationValues": {
           "Runtime": "NODEJS_22",
           "BuildCommand": "npm ci && npm run build",
-          "StartCommand": "npm run start:http",
+          "StartCommand": "npm run start:http:stateless",
           "Port": "3000",
           "RuntimeEnvironmentVariables": {
             "ENVIRONMENT": "'"$ENVIRONMENT"'",

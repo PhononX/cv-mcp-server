@@ -642,8 +642,8 @@ npm run dev:http                     # then: npm run mcp:inspector:http
 ### HTTP transport
 
 ```bash
-npm run dev:http                     # stateful (what production runs)
-npm run dev:http:stateless           # fresh server per request
+npm run dev:http                     # stateful: one server per session
+npm run dev:http:stateless           # fresh server per request (what production runs)
 ```
 
 Unauthenticated endpoints for a quick check:
@@ -725,8 +725,9 @@ npm run generate:api   # Generate TypeScript types from Carbon Voice API
 #### Running the Server
 
 ```bash
-npm run dev:http       # Start HTTP server in development mode with hot reload
-npm run start:http     # Start HTTP server in production mode
+npm run dev:http              # Start stateful HTTP server in development mode with hot reload
+npm run start:http            # Start stateful HTTP server
+npm run start:http:stateless  # Start stateless HTTP server (what production runs)
 ```
 
 #### Testing with MCP Inspector
