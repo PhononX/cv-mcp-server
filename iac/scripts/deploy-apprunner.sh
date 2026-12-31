@@ -5,8 +5,13 @@ ENVIRONMENT=$1
 SERVICE_NAME=$2
 LOG_LEVEL="debug"
 BRANCH="unknown"
-# Set TRANSPORT_MODE=session to deploy the stateful (session) transport instead.
+# "stateless" is the only HTTP transport; any other value stops the deploy here.
 TRANSPORT_MODE="${TRANSPORT_MODE:-stateless}"
+if [ "$TRANSPORT_MODE" != "stateless" ]; then
+    echo "Error: TRANSPORT_MODE='$TRANSPORT_MODE' is not supported."
+    echo "The stateful (session) HTTP transport was removed. Unset TRANSPORT_MODE or set it to 'stateless'."
+    exit 1
+fi
 GITHUB_CONNECTION_ARN="arn:aws:apprunner:us-east-2:336746746018:connection/GithubPhononX/5346579f49054a59a6e309da4d0e9634"
 REPOSITORY_URL="https://github.com/phononx/cv-mcp-server"
 CARBON_VOICE_BASE_URL="https://api.carbonvoice.app"
@@ -159,16 +164,7 @@ if [ "$CURRENT_START_COMMAND" = "None" ] || [ -z "$CURRENT_START_COMMAND" ]; the
     CURRENT_START_COMMAND=""
 fi
 
-TARGET_START_COMMAND="npm run start:http"
-if [ "$TRANSPORT_MODE" = "stateless" ]; then
-    TARGET_START_COMMAND="npm run start:http:stateless"
-fi
-
-CURRENT_SESSION_LOGS=$(echo "$CURRENT_ENV_VARS" | jq -r '.MCP_SESSION_LOGS_ENABLED // "unknown"')
-TARGET_SESSION_LOGS="true"
-if [ "$TRANSPORT_MODE" = "stateless" ]; then
-    TARGET_SESSION_LOGS="false"
-fi
+TARGET_START_COMMAND="npm run start:http:stateless"
 
 echo "Current ENVIRONMENT: $CURRENT_ENVIRONMENT"
 echo "Current LOG_LEVEL: $CURRENT_LOG_LEVEL"
@@ -180,18 +176,13 @@ echo "Current GITHUB_CONNECTION_ARN: $CURRENT_GITHUB_CONNECTION_ARN"
 echo "Target GITHUB_CONNECTION_ARN: $GITHUB_CONNECTION_ARN"
 echo "Current StartCommand: ${CURRENT_START_COMMAND:-<empty>}"
 echo "Target StartCommand: $TARGET_START_COMMAND (TRANSPORT_MODE=$TRANSPORT_MODE)"
-echo "Current MCP_SESSION_LOGS_ENABLED: $CURRENT_SESSION_LOGS"
-echo "Target MCP_SESSION_LOGS_ENABLED: $TARGET_SESSION_LOGS"
 
-# Update when env/auth drifts OR start command / session-log flag drifts (e.g. stateless toggle).
+# Update when env/auth drifts OR start command drifts.
 NEEDS_UPDATE=0
 if [ "$CURRENT_ENVIRONMENT" != "$ENV_VALUE" ] || [ "$CURRENT_LOG_LEVEL" != "$LOG_LEVEL" ] || [ "$CURRENT_CARBON_VOICE_BASE_URL" != "$CARBON_VOICE_BASE_URL" ] || [ "$CURRENT_GITHUB_CONNECTION_ARN" != "$GITHUB_CONNECTION_ARN" ]; then
     NEEDS_UPDATE=1
 fi
 if [ "$CURRENT_START_COMMAND" != "$TARGET_START_COMMAND" ]; then
-    NEEDS_UPDATE=1
-fi
-if [ "$CURRENT_SESSION_LOGS" != "$TARGET_SESSION_LOGS" ]; then
     NEEDS_UPDATE=1
 fi
 
@@ -222,8 +213,7 @@ if [ "$NEEDS_UPDATE" -eq 1 ]; then
                             "ENVIRONMENT": "'"$ENV_VALUE"'",
                             "LOG_LEVEL": "'"$LOG_LEVEL"'",
                             "LOG_TRANSPORT": "cloudwatch",
-                            "CARBON_VOICE_BASE_URL": "'"$CARBON_VOICE_BASE_URL"'",
-                            "MCP_SESSION_LOGS_ENABLED": "'"$TARGET_SESSION_LOGS"'"
+                            "CARBON_VOICE_BASE_URL": "'"$CARBON_VOICE_BASE_URL"'"
                         }
                     }
                 }

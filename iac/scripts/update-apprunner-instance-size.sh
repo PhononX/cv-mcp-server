@@ -4,16 +4,9 @@
 #
 # Scales the App Runner service VERTICALLY (bigger CPU / memory per instance).
 #
-# IMPORTANT — why horizontal scaling (MaxSize > 1) does NOT work here:
-#   Sessions are stored in a plain in-memory Map<string, Session>.  Each
-#   Session holds a live StreamableHTTPServerTransport with open req/res
-#   handles.  These are not serializable and cannot be shared across
-#   processes.  If two instances run simultaneously, a client that was
-#   assigned to instance A will get "Session not found" on any request
-#   that routes to instance B, because instance B has no knowledge of
-#   that session.  App Runner's built-in load balancer does not support
-#   sticky-session (header- or cookie-based affinity), so the only safe
-#   configuration is a single instance (MaxSize = 1).
+# This script does not change the number of instances. The HTTP transport is
+# stateless, so the service can also be scaled horizontally: see
+# update-apprunner-autoscaling.sh.
 #
 # Available instance sizes (App Runner):
 #   CPU   Memory  Notes
@@ -72,10 +65,8 @@ echo "New CPU    : ${NEW_CPU} millicores  ($(echo "scale=2; $NEW_CPU/1024" | bc)
 echo "New Memory : ${NEW_MEMORY} MB"
 echo "==================================="
 echo
-echo "⚠️  NOTE: MaxSize is intentionally left at 1."
-echo "   Sessions are in-memory and tied to a live transport."
-echo "   Multiple instances would cause 'Session not found' for"
-echo "   any request that lands on the wrong instance."
+echo "NOTE: this does not change the number of instances (MaxSize)."
+echo "   To scale horizontally, use update-apprunner-autoscaling.sh."
 echo
 
 # ── Look up service ARN ──────────────────────────────────────────────────────
@@ -180,5 +171,5 @@ echo "  • Monitor tool call latency in CloudWatch — if tool calls now"
 echo "    complete in < 90 s, the timeout problem is resolved."
 echo "  • If latency is still high, the bottleneck is the Carbon Voice API,"
 echo "    not the MCP server itself (vertical scaling won't help further)."
-echo "  • Long-term: moving to a stateless session model removes the"
-echo "    single-instance constraint and allows horizontal scaling."
+echo "  • To add instances instead of CPU, use"
+echo "    update-apprunner-autoscaling.sh."

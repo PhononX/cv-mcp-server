@@ -20,7 +20,7 @@ export const addRequestIdMiddleware = (
   res.set('X-Trace-ID', traceId);
 
   // Same id as headers / req.id so logs and AsyncLocalStorage stay aligned
-  const context = createRequestContext(undefined, undefined, traceId);
+  const context = createRequestContext(undefined, traceId);
 
   // Run the rest of the middleware chain with context
   runWithContext(context, () => {

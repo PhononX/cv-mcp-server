@@ -1,6 +1,6 @@
 /**
  * MCP client over the Streamable HTTP transport, for testing a locally running
- * `npm run dev:http` / `dev:http:stateless`.
+ * `npm run dev:http`.
  *
  * Exposes the same `{ call, close }` interface as lib/mcp-stdio.mjs so the dev
  * CLI can target either.
@@ -12,16 +12,14 @@
  * middleware additionally enforces `exp`. So a locally minted token gets you
  * through the protocol layer with no OAuth round trip.
  *
- * That is enough to exercise the transport, sessions, tools/list and schema
- * shape. It is NOT enough for tool calls that touch data: the token is
+ * That is enough to exercise the transport, tools/list and schema shape. It is NOT enough for tool calls that touch data: the token is
  * forwarded verbatim to cv-api as `Authorization: Bearer <token>`, and cv-api
  * does validate it, so a minted token gets a 401 there. For real data over
  * HTTP you need a genuine OAuth access token (pass it with --token).
  *
- * This is not an auth bypass: cv-api is the authority, session ids are random
- * UUIDs rather than derived from claims, and rate limiting is IP-based. The
- * only thing a forged token buys is a forged `sub`/`client_id` in this
- * server's logs and session context.
+ * This is not an auth bypass: cv-api is the authority and rate limiting is
+ * IP-based. The only thing a forged token buys is a forged `sub`/`client_id` in
+ * this server's logs and request context.
  */
 import jwt from 'jsonwebtoken';
 
@@ -65,7 +63,6 @@ const parseBody = (text) => {
 
 export const connectHttp = async ({ url, token, timeoutMs = 60_000 } = {}) => {
   const bearer = token ?? mintLocalToken();
-  let sessionId;
   let nextId = 1;
 
   const post = async (payload) => {
@@ -75,14 +72,10 @@ export const connectHttp = async ({ url, token, timeoutMs = 60_000 } = {}) => {
         authorization: `Bearer ${bearer}`,
         'content-type': 'application/json',
         accept: 'application/json, text/event-stream',
-        ...(sessionId ? { 'mcp-session-id': sessionId } : {}),
       },
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(timeoutMs),
     });
-
-    const returned = res.headers.get('mcp-session-id');
-    if (returned) sessionId = returned;
 
     const text = await res.text();
     if (res.status === 401 || res.status === 403) {
@@ -120,30 +113,8 @@ export const connectHttp = async ({ url, token, timeoutMs = 60_000 } = {}) => {
 
   return {
     call,
-    /**
-     * Terminate the server-side session. The stateful transport allocates one
-     * per `initialize` and otherwise holds it until MCP_SESSION_TTL_MS (1h)
-     * expires, so a no-op here left a session behind on every CLI invocation.
-     * Best effort: a failed cleanup should not fail the command, since the
-     * session does eventually expire on its own.
-     */
-    close: async () => {
-      if (!sessionId) return;
-      try {
-        await fetch(url, {
-          method: 'DELETE',
-          headers: {
-            authorization: `Bearer ${bearer}`,
-            'mcp-session-id': sessionId,
-          },
-          signal: AbortSignal.timeout(timeoutMs),
-        });
-      } catch {
-        /* best effort */
-      }
-      sessionId = undefined;
-    },
-    sessionId: () => sessionId,
+    /** Nothing to release: the server keeps no state between requests. */
+    close: async () => {},
     usingMintedToken: !token,
   };
 };

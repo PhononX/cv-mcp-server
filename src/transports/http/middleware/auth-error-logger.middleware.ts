@@ -2,7 +2,6 @@ import { NextFunction, Request, Response } from 'express';
 
 import { logger } from '../../../utils';
 import { obfuscateAuthHeaders } from '../../../utils/obfuscate-auth-headers';
-import { getSessionId } from '../utils';
 
 // Standalone JSON rewrite middleware for logging auth errors
 export const authErrorLogger = (
@@ -21,7 +20,6 @@ export const authErrorLogger = (
       'error' in data
     ) {
       logger.error('Authentication error', {
-        sessionId: getSessionId(req),
         url: req.url,
         method: req.method,
         statusCode: res.statusCode,

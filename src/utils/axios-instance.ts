@@ -274,7 +274,6 @@ const getAxiosInstance = (): AxiosInstance => {
         data: isContentRedacted(config) ? '[REDACTED]' : config.data,
         headers: obfuscateAuthHeaders(config.headers),
         traceId: als?.traceId,
-        sessionId: als?.sessionId,
         userId: als?.userId,
       });
       return config;
@@ -316,7 +315,6 @@ const getAxiosInstance = (): AxiosInstance => {
           statusText: response.statusText,
           duration: duration || undefined,
           traceId: als?.traceId,
-          sessionId: als?.sessionId,
           userId: als?.userId,
         },
       );

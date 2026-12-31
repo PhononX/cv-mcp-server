@@ -59,7 +59,6 @@ export const createMockRequest = (overrides: any = {}) => {
       'content-type': 'application/json',
       authorization: `Bearer ${createMockToken()}`,
       'x-request-id': 'test-request-id',
-      'x-session-id': 'test-session-id',
     },
     body: {
       jsonrpc: '2.0',
@@ -110,19 +109,6 @@ export const mockZodSchema = <T>(data: T) => {
 
 export const waitForAsync = (ms: number = 100) => {
   return new Promise((resolve) => setTimeout(resolve, ms));
-};
-
-export const createMockSession = (sessionId: string = 'test-session-id') => {
-  return {
-    id: sessionId,
-    transport: {
-      handleRequest: jest.fn(),
-      close: jest.fn(),
-      sessionId,
-    },
-    createdAt: new Date(),
-    lastActivity: new Date(),
-  };
 };
 
 export const createMockMessage = (overrides: any = {}) => {

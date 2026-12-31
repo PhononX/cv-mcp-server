@@ -587,8 +587,8 @@ const discardBody = async (response?: Response): Promise<void> => {
  * Held permits, process-wide.
  *
  * `AUDIO_FETCH_MAX_BYTES` bounds ONE download; this bounds their sum.
- * The tool-call queue serializes per session, so concurrency across sessions
- * is otherwise unbounded.
+ * The HTTP transport handles every request concurrently, so their number is
+ * otherwise unbounded.
  *
  * Callers over the budget are refused immediately rather than queued: queuing
  * would hold the request open and let the backlog grow, which is the failure

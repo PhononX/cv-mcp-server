@@ -9,17 +9,7 @@ jest.mock('../../../../../src/utils', () => ({
     info: jest.fn(),
   },
   timeToHuman: jest.fn((duration: number) => `${duration}ms`),
-}));
-
-jest.mock('../../../../../src/transports/http/session', () => ({
-  sessionService: {
-    logSessionMetrics: jest.fn(),
-    getSessionMetrics: jest.fn(),
-  },
-}));
-
-jest.mock('../../../../../src/transports/http/utils', () => ({
-  getSessionId: jest.fn(),
+  formatBytesHuman: jest.fn((bytes: number) => `${bytes} B`),
 }));
 
 jest.mock(
@@ -33,8 +23,6 @@ jest.mock(
 );
 
 import { logger, timeToHuman } from '../../../../../src/utils';
-import { sessionService } from '../../../../../src/transports/http/session';
-import { getSessionId } from '../../../../../src/transports/http/utils';
 import { extractClientInfo } from '../../../../../src/transports/http/utils/extract-client-info';
 
 describe('Log Request Middleware', () => {
@@ -116,66 +104,48 @@ describe('Log Request Middleware', () => {
     expect(extractClientInfo).toHaveBeenCalledWith(mockReq);
   });
 
-  it('should handle session metrics for tools/call method', () => {
-    mockReq.body = { method: 'tools/call' };
-    (getSessionId as jest.Mock).mockReturnValue('test-session-id');
-
-    logRequest(mockReq as Request, mockRes as Response, mockNext);
-
-    const finishCallback = mockResOn.mock.calls[0][1];
-    finishCallback();
-
-    expect(sessionService.logSessionMetrics).toHaveBeenCalledWith(
-      'test-session-id',
-    );
-  });
-
-  it('should handle session metrics for regular interactions', () => {
-    (getSessionId as jest.Mock).mockReturnValue('test-session-id');
-    (sessionService.getSessionMetrics as jest.Mock).mockReturnValue({
-      totalInteractions: 10, // Multiple of 10
+  it('should log the write and the completion of a tools/call', () => {
+    const originalEnd = jest.fn();
+    mockRes.end = originalEnd as never;
+    Object.assign(mockReq, {
+      id: 'trace-1',
+      method: 'POST',
+      body: {
+        jsonrpc: '2.0',
+        id: 7,
+        method: 'tools/call',
+        params: { name: 'list_messages', arguments: {} },
+      },
     });
 
     logRequest(mockReq as Request, mockRes as Response, mockNext);
+    (mockRes.end as unknown as (chunk: string) => void)('hello');
+    mockResOn.mock.calls[0][1]();
 
-    const finishCallback = mockResOn.mock.calls[0][1];
-    finishCallback();
-
-    expect(sessionService.getSessionMetrics).toHaveBeenCalledWith(
-      'test-session-id',
+    const common = {
+      toolName: 'list_messages',
+      jsonRpcId: 7,
+      statusCode: 200,
+      userId: 'test-user-id',
+      traceId: 'trace-1',
+    };
+    expect(originalEnd).toHaveBeenCalledWith('hello');
+    expect(logger.info).toHaveBeenCalledWith(
+      'MCP_RESPONSE_WRITE_START',
+      expect.objectContaining({
+        event: 'MCP_RESPONSE_WRITE_START',
+        responseBytes: 5,
+        ...common,
+      }),
     );
-    expect(sessionService.logSessionMetrics).toHaveBeenCalledWith(
-      'test-session-id',
+    expect(logger.info).toHaveBeenCalledWith(
+      'TOOL_CALL_HTTP_COMPLETE',
+      expect.objectContaining({
+        event: 'TOOL_CALL_HTTP_COMPLETE',
+        durationMs: expect.any(Number),
+        ...common,
+      }),
     );
-  });
-
-  it('should not log session metrics when totalInteractions is not multiple of 10', () => {
-    (getSessionId as jest.Mock).mockReturnValue('test-session-id');
-    (sessionService.getSessionMetrics as jest.Mock).mockReturnValue({
-      totalInteractions: 7, // Not multiple of 10
-    });
-
-    logRequest(mockReq as Request, mockRes as Response, mockNext);
-
-    const finishCallback = mockResOn.mock.calls[0][1];
-    finishCallback();
-
-    expect(sessionService.getSessionMetrics).toHaveBeenCalledWith(
-      'test-session-id',
-    );
-    expect(sessionService.logSessionMetrics).not.toHaveBeenCalled();
-  });
-
-  it('should handle missing session ID', () => {
-    (getSessionId as jest.Mock).mockReturnValue(null);
-
-    logRequest(mockReq as Request, mockRes as Response, mockNext);
-
-    const finishCallback = mockResOn.mock.calls[0][1];
-    finishCallback();
-
-    expect(sessionService.getSessionMetrics).not.toHaveBeenCalled();
-    expect(sessionService.logSessionMetrics).not.toHaveBeenCalled();
   });
 
   it('should handle different HTTP methods', () => {

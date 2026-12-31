@@ -1,4 +1,3 @@
-export * from './add-mcp-session-id.middleware';
 export * from './add-request-id.middlware';
 export * from './auth-error-logger.middleware';
 export * from './log-request.middlware';

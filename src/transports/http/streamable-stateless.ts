@@ -2,23 +2,13 @@
 /**
  * Stateless HTTP MCP transport.
  *
- * Every POST creates a fresh transport, connects the MCP server to it,
- * handles the request, and closes.  No session store, no queue, no TTL
- * cleanup service.  Horizontal scaling (MaxSize > 1) is safe because there
- * is no shared in-process state between requests.
+ * Every POST creates a fresh transport, connects a new MCP server to it,
+ * handles the request, and closes. There is no session store and no shared
+ * in-process MCP state between requests, so requests from one client run
+ * concurrently and any instance can answer any request (MaxSize > 1 is safe).
  *
- * Why stateless fixes the 120 s timeout cascade:
- *   In the session-based transport, all requests for the same session are
- *   serialized through a per-session queue.  If Cursor fires several RPCs
- *   concurrently (initialize + tools/list + tools/call), each one queues
- *   behind the previous one.  A 40 s tool call in slot 1 pushes slot 3 to
- *   ~120 s total wait → client timeout → MCP_TRANSPORT_SEND_ERROR cascade.
- *   In stateless mode every request runs concurrently at its natural speed.
- *
- * What is lost vs the session transport:
- *   • SSE server-to-client push (GET /) — not used by this server today.
- *   • Per-session request serialization — was causing the timeout cascade,
- *     so losing it is the desired outcome.
+ * SSE server-to-client push (GET /) and session termination (DELETE /) do not
+ * apply here: both answer 405.
  */
 import fs from 'fs';
 import path from 'path';
@@ -185,7 +175,7 @@ app.post(
     // If the client disconnects before the response is ready (e.g. its own
     // 120 s timeout fires), close the transport immediately so the in-flight
     // tool call is aborted rather than continuing to completion and then
-    // failing with MCP_TRANSPORT_SEND_ERROR.
+    // failing to send its result.
     const onClientClose = () => {
       if (!res.headersSent) {
         logger.warn('MCP_CLIENT_DISCONNECTED', {

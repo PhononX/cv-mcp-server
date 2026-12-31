@@ -6,11 +6,7 @@ import WinstonCloudwatch from 'winston-cloudwatch';
 
 import { env } from '../config';
 import { LOG_DIR, SERVICE_VERSION } from '../constants';
-import {
-  getSessionId,
-  getTraceId,
-  getUserId,
-} from '../transports/http/utils/request-context';
+import { getTraceId, getUserId } from '../transports/http/utils/request-context';
 
 // Custom log levels
 const levels = {
@@ -139,11 +135,9 @@ const addTraceContext = (
 
   // Add trace context if available
   const traceId = getTraceId();
-  const sessionId = getSessionId();
   const userId = getUserId();
 
   if (traceId) traceContext.traceId = traceId;
-  if (sessionId) traceContext.sessionId = sessionId;
   if (userId) traceContext.userId = userId;
 
   // Combine all metadata

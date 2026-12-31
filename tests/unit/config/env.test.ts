@@ -149,6 +149,24 @@ describe('Environment Configuration', () => {
     expect(freshEnv.CARBON_VOICE_BASE_URL).toBe(CV_API_BASE_URL);
   });
 
+  // Deployed services may still set variables of the removed session transport.
+  it('ignores variables it does not know, whatever their value', () => {
+    process.env.MCP_SESSION_LOGS_ENABLED = 'false';
+    process.env.MCP_SESSION_TTL_MS = 'not-a-number';
+
+    jest.resetModules();
+    const processExitSpy = jest
+      .spyOn(process, 'exit')
+      .mockImplementation((() => undefined) as never);
+    const { env: freshEnv } = require('../../../src/config/env');
+
+    expect(processExitSpy).not.toHaveBeenCalled();
+    expect(freshEnv).not.toHaveProperty('MCP_SESSION_LOGS_ENABLED');
+    expect(freshEnv).not.toHaveProperty('MCP_SESSION_TTL_MS');
+
+    processExitSpy.mockRestore();
+  });
+
   describe('isTestEnvironment', () => {
     it('should return true when NODE_ENV is test', () => {
       process.env.NODE_ENV = 'test';

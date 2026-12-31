@@ -28,7 +28,7 @@ This server fully complies with [MCP Security Best Practices](https://modelconte
 
 - **OAuth 2.1 Authentication**: Secure authorization flow with proper token handling
 - **HTTPS Enforcement**: All remote endpoints served over HTTPS
-- **Session Security**: Cryptographically secure session management
+- **Stateless HTTP Transport**: No session state is kept on the server; every request carries its own bearer token
 - **Input Validation**: Comprehensive validation of all user inputs
 - **Rate Limiting**: Built-in protection against abuse
 
@@ -207,9 +207,9 @@ Bounds DNS resolution as well as the request itself.
 How many `audio_url` fetches may be in flight across the whole process.
 Defaults to `4`; callers beyond it are refused immediately rather than queued.
 
-`AUDIO_FETCH_MAX_BYTES` caps a single fetch, this caps their sum. The tool-call
-queue serializes per *session*, so without a process-wide budget one caller
-using several sessions could hold gigabytes of transient memory — each in-flight
+`AUDIO_FETCH_MAX_BYTES` caps a single fetch, this caps their sum. HTTP
+requests are handled concurrently, so without a process-wide budget one caller
+sending several at once could hold gigabytes of transient memory — each in-flight
 fetch keeps its chunks, the concatenated buffer, and the resulting file alive
 until the upstream upload finishes.
 
@@ -642,9 +642,12 @@ npm run dev:http                     # then: npm run mcp:inspector:http
 ### HTTP transport
 
 ```bash
-npm run dev:http                     # stateful: one server per session
-npm run dev:http:stateless           # fresh server per request (what production runs)
+npm run dev:http                     # fresh server per request (what production runs)
 ```
+
+The HTTP transport is stateless: it issues no `mcp-session-id`, and `GET /` and
+`DELETE /` answer **405**. `dev:http:stateless` and `start:http:stateless` are
+the same server as `dev:http` and `start:http`.
 
 Unauthenticated endpoints for a quick check:
 
@@ -674,8 +677,8 @@ This works because `createOAuthTokenVerifier` (`src/auth/auth.service.ts`) uses
 `client_id` and the two scopes, and the SDK middleware enforces `exp`. The
 signature is not checked, so the signing secret is irrelevant.
 
-**What that covers, and what it does not.** Enough for the transport, session
-handling, `tools/list`, schema shape and error envelopes. **Not** enough for
+**What that covers, and what it does not.** Enough for the transport,
+`tools/list`, schema shape and error envelopes. **Not** enough for
 calls that touch data: the token is forwarded verbatim to cv-api as
 `Authorization: Bearer <token>`, and cv-api does validate it, so a minted token
 gets a 401 there. For real data over HTTP, pass a genuine access token:
@@ -688,9 +691,8 @@ For tool-level work against real data, stdio with an API key is simpler — no
 OAuth flow at all.
 
 > Not verifying the signature locally is not an auth bypass: cv-api is the
-> authority, session ids are random UUIDs rather than derived from token
-> claims, and rate limiting is IP-based. A forged token buys only a forged
-> `sub`/`client_id` in this server's logs and session context — worth knowing
+> authority, and rate limiting is IP-based. A forged token buys only a forged
+> `sub`/`client_id` in this server's logs and request context — worth knowing
 > if you rely on those for attribution.
 
 ### Tests
@@ -725,9 +727,9 @@ npm run generate:api   # Generate TypeScript types from Carbon Voice API
 #### Running the Server
 
 ```bash
-npm run dev:http              # Start stateful HTTP server in development mode with hot reload
-npm run start:http            # Start stateful HTTP server
-npm run start:http:stateless  # Start stateless HTTP server (what production runs)
+npm run dev:http              # Start HTTP server in development mode with hot reload
+npm run start:http            # Start HTTP server
+npm run start:http:stateless  # Same server; the script name production uses
 ```
 
 #### Testing with MCP Inspector

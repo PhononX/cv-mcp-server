@@ -3,7 +3,6 @@ import crypto from 'crypto';
 
 export interface RequestContext {
   traceId: string;
-  sessionId?: string;
   userId?: string;
   startTime: number;
 }
@@ -30,13 +29,6 @@ export const getRequestContext = (): RequestContext | undefined => {
  */
 export const getTraceId = (): string | undefined => {
   return getRequestContext()?.traceId;
-};
-
-/**
- * Get the current session ID
- */
-export const getSessionId = (): string | undefined => {
-  return getRequestContext()?.sessionId;
 };
 
 /**
@@ -73,13 +65,11 @@ export const updateRequestContext = (
  * @param traceId Optional — must match `X-Request-ID` / `req.id` when provided (middleware passes the per-request id).
  */
 export const createRequestContext = (
-  sessionId?: string,
   userId?: string,
   traceId?: string,
 ): RequestContext => {
   return {
     traceId: traceId ?? generateTraceId(),
-    sessionId,
     userId,
     startTime: Date.now(),
   };

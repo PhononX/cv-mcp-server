@@ -213,13 +213,12 @@ const responseFieldsShape = {
 /**
  * Registers all Carbon Voice tools on an MCP server instance.
  *
- * Every transport needs its own McpServer: one per request in stateless HTTP,
- * one per session in stateful HTTP, one per process on stdio. The SDK binds a
- * single transport on the protocol object, so a server shared across
- * `connect()` calls sends results to whichever transport connected last. That
- * loses the result, or delivers it to another user whose pending request has
- * the same JSON-RPC id. For that reason this module exports only the
- * `createMcpServer` factory, never a shared instance.
+ * Every transport needs its own McpServer: one per request over HTTP, one per
+ * process on stdio. The SDK binds a single transport on the protocol object, so
+ * a server shared across `connect()` calls sends results to whichever transport
+ * connected last. That loses the result, or delivers it to another user whose
+ * pending request has the same JSON-RPC id. For that reason this module exports
+ * only the `createMcpServer` factory, never a shared instance.
  */
 function registerCarbonVoiceTools(server: McpServer): void {
   /**********************

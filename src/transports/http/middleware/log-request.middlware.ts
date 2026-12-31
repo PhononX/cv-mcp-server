@@ -1,10 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
 
 import { AuthenticatedRequest } from '../../../auth/interfaces';
-import { env } from '../../../config';
 import { formatBytesHuman, logger, timeToHuman } from '../../../utils';
-import { sessionService } from '../session';
-import { getSessionId } from '../utils';
 import { extractClientInfo } from '../utils/extract-client-info';
 
 const ignorePaths = ['/health', '/favicon.ico'];
@@ -63,7 +60,6 @@ export const logRequest = (req: Request, res: Response, next: NextFunction) => {
         event: 'MCP_RESPONSE_WRITE_START',
         toolName: req.body?.params?.name,
         jsonRpcId: req.body?.id,
-        sessionId: getSessionId(req as AuthenticatedRequest),
         userId: (req as AuthenticatedRequest).auth?.extra?.user?.id,
         traceId: reqWithId.id,
         statusCode: res.statusCode,
@@ -97,35 +93,16 @@ export const logRequest = (req: Request, res: Response, next: NextFunction) => {
     });
 
     if (method === 'POST' && req.body?.method === 'tools/call') {
-      const sessionId = getSessionId(req as AuthenticatedRequest);
       logger.info('TOOL_CALL_HTTP_COMPLETE', {
         event: 'TOOL_CALL_HTTP_COMPLETE',
         toolName: req.body?.params?.name,
         jsonRpcId: req.body?.id,
         durationMs: duration,
         statusCode,
-        sessionId,
         userId: (req as AuthenticatedRequest).auth?.extra?.user?.id,
         traceId: reqWithId.id,
         clientInfo,
       });
-    }
-
-    // Log session metrics (skipped when MCP_SESSION_LOGS_ENABLED=false,
-    // e.g. when running the stateless transport).
-    if (env.MCP_SESSION_LOGS_ENABLED) {
-      const sessionId = getSessionId(req as AuthenticatedRequest);
-      if (sessionId) {
-        if (req.body?.method === 'tools/call') {
-          sessionService.logSessionMetrics(sessionId);
-        } else {
-          // Log metrics for regular interactions every 10 interactions
-          const metrics = sessionService.getSessionMetrics(sessionId);
-          if (metrics && metrics.totalInteractions % 10 === 0) {
-            sessionService.logSessionMetrics(sessionId);
-          }
-        }
-      }
     }
   });
 

@@ -122,8 +122,8 @@ const Environment = z.object({
    * How many `audio_url` fetches may be in flight across the WHOLE process.
    *
    * AUDIO_FETCH_MAX_BYTES caps one fetch; nothing capped their sum. The
-   * tool-call queue serializes per SESSION (`queueBySessionId`), so one caller
-   * with several sessions gets that many concurrent fetches, each holding its
+   * HTTP transport handles every request concurrently, so one caller sending
+   * several requests gets that many concurrent fetches, each holding its
    * chunks, the concatenated buffer, and the resulting File alive through the
    * upstream upload. At the 60 requests/minute the HTTP limiter allows, that
    * is gigabytes of transient memory and an out-of-memory kill.
@@ -172,130 +172,6 @@ const Environment = z.object({
         .map((host) => host.trim().toLowerCase())
         .filter(Boolean),
     ),
-  /** Idle TTL (ms): session is destroyed after this long without activity; refreshed on each interaction. */
-  MCP_SESSION_TTL_MS: z
-    .string()
-    .optional()
-    .default(String(1000 * 60 * 60))
-    .transform((s) => {
-      const n = Number(s);
-      if (!Number.isFinite(n) || n <= 0) {
-        throw new Error('MCP_SESSION_TTL_MS must be a positive number');
-      }
-      return n;
-    }),
-  MCP_SESSION_MAX_SESSIONS: z
-    .string()
-    .optional()
-    .default('2000')
-    .transform((s) => {
-      const n = Number(s);
-      if (!Number.isFinite(n) || n <= 0 || !Number.isInteger(n)) {
-        throw new Error('MCP_SESSION_MAX_SESSIONS must be a positive integer');
-      }
-      return n;
-    }),
-  MCP_SESSION_CLEANUP_INTERVAL_MS: z
-    .string()
-    .optional()
-    .default(String(1000 * 60 * 5))
-    .transform((s) => {
-      const n = Number(s);
-      if (!Number.isFinite(n) || n <= 0) {
-        throw new Error(
-          'MCP_SESSION_CLEANUP_INTERVAL_MS must be a positive number',
-        );
-      }
-      return n;
-    }),
-  /**
-   * Optional absolute max session lifetime (ms) from createdAt.
-   * 0 = disabled (sliding idle only). When set, idle extension cannot push expiresAt past createdAt + max age.
-   */
-  MCP_SESSION_MAX_AGE_MS: z
-    .string()
-    .optional()
-    .default('0')
-    .transform((s) => {
-      const n = Number(s);
-      if (!Number.isFinite(n) || n < 0 || !Number.isInteger(n)) {
-        throw new Error(
-          'MCP_SESSION_MAX_AGE_MS must be a non-negative integer (0 disables)',
-        );
-      }
-      return n;
-    }),
-  /**
-   * When false, suppresses all session-lifecycle log events
-   * (SESSION_CREATED, SESSION_DESTROYED, SESSION_METRICS, SESSION_REQUEST_QUEUE_ACQUIRED, etc.).
-   * Set to false when running the stateless transport so CloudWatch and local
-   * logs stay free of session noise.  Defaults to true for the session transport.
-   */
-  MCP_SESSION_LOGS_ENABLED: z
-    .string()
-    .optional()
-    .default('true')
-    .transform((value) => value.toLowerCase() === 'true'),
-  /**
-   * TEMPORARY incident diagnostics toggle for MCP transport send path.
-   * Keep disabled by default and enable only during active production investigation.
-   */
-  MCP_TRANSPORT_DIAGNOSTICS_ENABLED: z
-    .string()
-    .optional()
-    .default('true')
-    .transform((value) => value.toLowerCase() === 'true'),
-  /**
-   * Phase 1 mitigation: max time (ms) a tools/call request can wait in the per-session queue.
-   * Requests exceeding this wait fail fast with a deterministic JSON-RPC timeout error.
-   */
-  MCP_TOOL_CALL_QUEUE_TIMEOUT_MS: z
-    .string()
-    .optional()
-    .default('15000')
-    .transform((s) => {
-      const n = Number(s);
-      if (!Number.isFinite(n) || n <= 0 || !Number.isInteger(n)) {
-        throw new Error(
-          'MCP_TOOL_CALL_QUEUE_TIMEOUT_MS must be a positive integer',
-        );
-      }
-      return n;
-    }),
-  /**
-   * Max time (ms) any session-bound POST request can wait in the per-session queue.
-   * Defaults to MCP_TOOL_CALL_QUEUE_TIMEOUT_MS behavior for backward compatibility.
-   */
-  MCP_SESSION_REQUEST_QUEUE_TIMEOUT_MS: z
-    .string()
-    .optional()
-    .default(process.env.MCP_TOOL_CALL_QUEUE_TIMEOUT_MS || '15000')
-    .transform((s) => {
-      const n = Number(s);
-      if (!Number.isFinite(n) || n <= 0 || !Number.isInteger(n)) {
-        throw new Error(
-          'MCP_SESSION_REQUEST_QUEUE_TIMEOUT_MS must be a positive integer',
-        );
-      }
-      return n;
-    }),
-  /**
-   * Safety timeout for transport execution after a queue slot is acquired.
-   * Prevents indefinite hangs inside transport.handleRequest for a reused session.
-   */
-  MCP_TRANSPORT_EXECUTION_TIMEOUT_MS: z
-    .string()
-    .optional()
-    .default('30000')
-    .transform((s) => {
-      const n = Number(s);
-      if (!Number.isFinite(n) || n <= 0 || !Number.isInteger(n)) {
-        throw new Error(
-          'MCP_TRANSPORT_EXECUTION_TIMEOUT_MS must be a positive integer',
-        );
-      }
-      return n;
-    }),
 });
 
 const getEnvironment = (): z.infer<typeof Environment> => {
