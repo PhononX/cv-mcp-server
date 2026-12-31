@@ -248,11 +248,13 @@ const Environment = z.object({
   /**
    * Phase 1 mitigation: max time (ms) a tools/call request can wait in the per-session queue.
    * Requests exceeding this wait fail fast with a deterministic JSON-RPC timeout error.
+   * A slot is held until the previous tool call has its response, so keep this at
+   * or above MCP_TRANSPORT_EXECUTION_TIMEOUT_MS or calls behind a slow one fail.
    */
   MCP_TOOL_CALL_QUEUE_TIMEOUT_MS: z
     .string()
     .optional()
-    .default('15000')
+    .default('120000')
     .transform((s) => {
       const n = Number(s);
       if (!Number.isFinite(n) || n <= 0 || !Number.isInteger(n)) {
@@ -269,7 +271,7 @@ const Environment = z.object({
   MCP_SESSION_REQUEST_QUEUE_TIMEOUT_MS: z
     .string()
     .optional()
-    .default(process.env.MCP_TOOL_CALL_QUEUE_TIMEOUT_MS || '15000')
+    .default(process.env.MCP_TOOL_CALL_QUEUE_TIMEOUT_MS || '120000')
     .transform((s) => {
       const n = Number(s);
       if (!Number.isFinite(n) || n <= 0 || !Number.isInteger(n)) {
@@ -282,11 +284,13 @@ const Environment = z.object({
   /**
    * Safety timeout for transport execution after a queue slot is acquired.
    * Prevents indefinite hangs inside transport.handleRequest for a reused session.
+   * handleRequest resolves once the response is ready, so this bounds the whole
+   * tool call: keep it at or above the ~120 s HTTP timeout MCP clients use.
    */
   MCP_TRANSPORT_EXECUTION_TIMEOUT_MS: z
     .string()
     .optional()
-    .default('30000')
+    .default('120000')
     .transform((s) => {
       const n = Number(s);
       if (!Number.isFinite(n) || n <= 0 || !Number.isInteger(n)) {

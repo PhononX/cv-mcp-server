@@ -2218,18 +2218,23 @@ function registerCarbonVoiceTools(server: McpServer): void {
 }
 
 /**
+ * Most array elements plus object members one tool call's arguments may hold.
+ * The largest documented id list is 500, so this only stops runaway input.
+ */
+const MAX_TOOL_INPUT_ELEMENTS = 1_000;
+
+/**
  * Builds a new MCP server with all tools registered. Use one instance per
  * stateless HTTP request when handling concurrent clients.
  */
 export function createMcpServer(): McpServer {
-  const server = new McpServer({
-    name: SERVICE_NAME,
-    version: SERVICE_VERSION,
-    capabilities: {
-      resources: {},
-      tools: {},
+  const server = new McpServer(
+    {
+      name: SERVICE_NAME,
+      version: SERVICE_VERSION,
     },
-  });
+    { maxToolInputElements: MAX_TOOL_INPUT_ELEMENTS },
+  );
   registerCarbonVoiceTools(server);
   return server;
 }
